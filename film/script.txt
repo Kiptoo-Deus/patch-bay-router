@@ -1,0 +1,74 @@
+# Patch Bay Router demo film. Read by film_host (see film/README.md). Window points are unzoomed; the header is
+# y 0-40, the rack below it. Header buttons: previous preset x 343, next preset x 689, Pull Cables x 823.
+
+card film/hero.jpg 5 PATCH BAY ROUTER | A modular multi-effect: six modules, wired with patch cables
+caption The Studio Patch: fourteen cables through all six modules
+move 700 300 1.5
+wait 6
+caption Pull Cables: with nothing patched, the modules play as a chain
+click 823 20
+wait 2
+caption In > Filter > Saturator > Delay > Pitch > Gate > Reverb > Out
+wait 5
+caption Two knobs on every module: more Delay feedback...
+turn 5 0.55 2
+wait 2
+caption ...and the Filter closed down
+turn 0 0.28 2.5
+wait 2
+caption Any OUT can drive any MOD jack: the Delay's echoes open the Filter
+drag Delay.OUT Delay.M00 1.4
+drag Delay.M01 Filter.MOD 2
+wait 6
+caption Each row of mults is wired together: the same echoes push the Saturator
+drag Delay.M02 Saturator.MOD 1.8
+turn 2 0.55 1.5
+wait 5
+caption A cable in an IN replaces the chain: the Saturator jumps straight to the Reverb
+drag Saturator.OUT Reverb.IN 2
+wait 6
+caption Gate MOD is a sidechain: the Filter's output keys the Gate
+drag Filter.OUT Gate.MOD 2
+turn 8 0.62 1.5
+turn 9 0.12 1
+wait 5
+caption Alt-click a plug to pull its cable
+pull Gate.MOD
+wait 2
+pull Saturator.OUT
+wait 3
+caption -
+move 700 300 1
+caption Presets keep the knobs and the cables together
+click 689 20
+click 689 20
+click 689 20
+caption Shimmer Cathedral: the reverb fed back through the octave shifter
+move 640 300 1
+wait 9
+caption Dirty Dub Delay: the echoes drive the Saturator and sweep the Filter
+click 689 20
+move 640 300 1
+wait 8
+caption Transient Gate: the dry input keys the Gate, so the tails stop with the hits
+click 689 20
+move 640 300 1
+wait 8
+caption Octave Fuzz: an octave down into a hard-driven Saturator
+click 689 20
+move 640 300 1
+wait 7
+caption Feedback Machine: Delay, Pitch, Gate and Reverb in a loop
+click 689 20
+move 640 300 1
+wait 6
+turn 12 0.82 1.5
+wait 3
+caption BYPASS: the dry signal, for comparison
+click 917 423
+wait 3
+click 917 423
+wait 3
+caption -
+cardhold film/hero.jpg 7 PATCH BAY ROUTER | Free and open source (MIT) · VST3 and Audio Unit for macOS · Savannah DSP
+fade 2

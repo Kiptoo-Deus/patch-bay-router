@@ -1,0 +1,11 @@
+build*/
+release/
+test_out/
+film/out/
+film/music.f32
+film/music.wav
+blender/_src/
+blender/*.blend
+blender/*.blend1
+*.log
+.DS_Store
