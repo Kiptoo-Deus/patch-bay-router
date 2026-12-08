@@ -32,7 +32,7 @@ namespace {
 
 constexpr CCoord kHeader = 40;
 constexpr CCoord kWidth = layout::kWidth, kHeight = layout::kHeight + kHeader;
-constexpr double kImageScale = 2.0;        // the renders are 2x
+constexpr double kImageScale = layout::kImageScale;   // the renders are larger than the window in points
 constexpr const char* kKnobFile[13] = {
     "pbr_knob_filter_1.png", "pbr_knob_filter_2.png", "pbr_knob_saturator_1.png", "pbr_knob_saturator_2.png",
     "pbr_knob_delay_1.png", "pbr_knob_delay_2.png", "pbr_knob_pitch_1.png", "pbr_knob_pitch_2.png",
@@ -570,23 +570,47 @@ private:
             context->setLineWidth(w * 0.95);
             context->drawGraphicsPath(path, CDrawContext::kPathStroked, &t);
         }
-        else if (pass == 1)     // the rubber: a dark rim, the body
+        else if (pass == 1)     // a round braided cord: shaded as a cylinder lit from the upper left, then the weave
         {
-            context->setFrameColor(shade(base, 0.45));
-            context->setLineWidth(w);
-            context->drawGraphicsPath(path, CDrawContext::kPathStroked);
-            context->setFrameColor(base);
-            context->setLineWidth(w * 0.72);
-            context->drawGraphicsPath(path, CDrawContext::kPathStroked);
+            const CLineStyle round(CLineStyle::kLineCapRound, CLineStyle::kLineJoinRound);
+            auto stroke = [&](const CColor& c, double width, double dx = 0, double dy = 0) {
+                CGraphicsTransform t;
+                t.translate(dx, dy);
+                context->setLineStyle(round);
+                context->setFrameColor(c);
+                context->setLineWidth(width);
+                context->drawGraphicsPath(path, CDrawContext::kPathStroked, &t);
+            };
+            // the weave: short dashes across the cord, ~1.1 mm apart (dash lengths are in line widths)
+            auto weave = [&](const CColor& c, double width, double phase, double dx = 0, double dy = 0) {
+                const double pitch = 1.1 * layout::kPtPerMm, d = pitch / 2 / width;
+                CGraphicsTransform t;
+                t.translate(dx, dy);
+                context->setLineStyle(CLineStyle(CLineStyle::kLineCapButt, CLineStyle::kLineJoinRound, phase, {d, d}));
+                context->setFrameColor(c);
+                context->setLineWidth(width);
+                context->drawGraphicsPath(path, CDrawContext::kPathStroked, &t);
+            };
+            stroke(shade(base, 0.28), w);                                   // the edge, turning away from the light
+            stroke(shade(base, 0.62), w * 0.84);
+            stroke(base, w * 0.58, -w * 0.05, -w * 0.07);
+            stroke(lighten(base, 0.18), w * 0.30, -w * 0.10, -w * 0.14);
+            const CColor dark = shade(base, 0.35), lite = lighten(base, 0.35);
+            weave(CColor(dark.red, dark.green, dark.blue, 90), w * 0.84, 0.0);
+            weave(CColor(lite.red, lite.green, lite.blue, 70), w * 0.46, 0.5, -w * 0.07, -w * 0.10);
+            context->setLineStyle(round);
         }
-        else                    // a glossy highlight along the top
+        else                    // the sheen of the braid along the top, broken up by the weave
         {
+            const CColor hi = lighten(base, 0.55);
+            const double hw = w * 0.16, pitch = 1.1 * layout::kPtPerMm, d = pitch / 2 / hw;
             CGraphicsTransform t;
-            t.translate(-w * 0.12, -w * 0.16);
-            const CColor hi = lighten(base, 0.5);
-            context->setFrameColor(CColor(hi.red, hi.green, hi.blue, 150));
-            context->setLineWidth(w * 0.22);
+            t.translate(-w * 0.13, -w * 0.18);
+            context->setLineStyle(CLineStyle(CLineStyle::kLineCapButt, CLineStyle::kLineJoinRound, 0.25, {d, d}));
+            context->setFrameColor(CColor(hi.red, hi.green, hi.blue, 170));
+            context->setLineWidth(hw);
             context->drawGraphicsPath(path, CDrawContext::kPathStroked, &t);
+            context->setLineStyle(CLineStyle(CLineStyle::kLineCapRound, CLineStyle::kLineJoinRound));
         }
     }
 
@@ -816,7 +840,7 @@ constexpr int32_t kNameTag = 9000;
 
 Editor::Editor(Controller* controller) : VSTGUIEditor(controller), ctrl(controller)
 {
-    const double s = ctrl->uiScale;
+    const double s = ctrl->windowScale();
     Steinberg::ViewRect r(0, 0, Steinberg::int32(std::lround(kWidth * s)), Steinberg::int32(std::lround(kHeight * s)));
     setRect(r);
 }
@@ -910,8 +934,8 @@ bool PLUGIN_API Editor::open(void* parent, const PlatformType& platformType)
     timer = makeOwned<CVSTGUITimer>([this](CVSTGUITimer*) { tick(); }, 33, true);
     ctrl->editorOpened(this);
     const bool ok = frame->open(parent, platformType);
-    if (ok && ctrl->uiScale != 1.0)
-        frame->setZoom(ctrl->uiScale);
+    if (ok && ctrl->windowScale() != 1.0)
+        frame->setZoom(ctrl->windowScale());
     return ok;
 }
 
@@ -1084,10 +1108,10 @@ void Editor::showPresetMenu()
 void Editor::showSettingsMenu()
 {
     menu = makeOwned<COptionMenu>();
-    for (double s : {0.6, 0.75, 1.0, 1.25, 1.5, 1.75})
+    for (double s : {0.75, 1.0, 1.25, 1.5, 1.75, 2.0})
     {
         auto* item = new CCommandMenuItem(CCommandMenuItem::Desc((std::to_string(int(std::lround(s * 100))) + "%").c_str()));
-        item->setChecked(std::abs(ctrl->uiScale - s) < 0.01);
+        item->setChecked(std::abs(ctrl->windowScale() - s) < 0.01);
         item->setActions([this, s](CCommandMenuItem*) {
             if (frame)
                 frame->doAfterEventProcessing([this, s] { setUIScale(s); });

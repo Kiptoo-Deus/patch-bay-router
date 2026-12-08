@@ -22,6 +22,10 @@ from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 UI_BUILD = "--ui" in sys.argv     # plug-in UI artwork: every MOD target label beside its jack (any jack can be patched)
 BLEND = os.path.join(HERE, "patch_rack_ui.blend" if UI_BUILD else "patch_rack.blend")
+# The UI build is read on a screen, not in a photo: small print is larger, and the colours follow the reference
+# (reference/studio_wood_case.webp): near-black ebony case, brushed-metal knob caps, saturated LEDs.
+TXT = 1.27 if UI_BUILD else 1.0       # small panel lettering
+LED_K = 0.4 if UI_BUILD else 1.0      # LED brightness (AgX washes bright emitters out to pastel)
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 MM = 0.001
 RNG = random.Random(7)
@@ -339,9 +343,9 @@ def mat_knob_cap():
     """Turned aluminium insert: fine concentric lathe rings + radial anisotropy."""
     m, nt, b = nodes_mat("Knob_AluminiumCap")
     N, L = nt.nodes, nt.links
-    b.inputs["Base Color"].default_value = (0.80, 0.80, 0.79, 1)   # knobs stay silver in every finish
+    b.inputs["Base Color"].default_value = (0.62, 0.62, 0.61, 1) if UI_BUILD else (0.80, 0.80, 0.79, 1)
     b.inputs["Metallic"].default_value = 1.0
-    b.inputs["Roughness"].default_value = 0.20
+    b.inputs["Roughness"].default_value = 0.12 if UI_BUILD else 0.20
     b.inputs["Anisotropic"].default_value = 0.9
     t = N.new("ShaderNodeTangent"); t.direction_type = "RADIAL"; t.axis = "Y"
     L.new(t.outputs[0], b.inputs["Tangent"])
@@ -438,7 +442,7 @@ def mat_led(name="LED_Amber", emit=(1.0, 0.30, 0.015), lens=(0.30, 0.12, 0.03), 
     b.inputs["Emission Color"].default_value = (*emit, 1)
     b.inputs["Transmission Weight"].default_value = 0.4
     at = nt.nodes.new("ShaderNodeAttribute"); at.attribute_type = "OBJECT"; at.attribute_name = "level"
-    mul = nt.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"; mul.inputs[1].default_value = strength
+    mul = nt.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"; mul.inputs[1].default_value = strength * LED_K * (0.4 if UI_BUILD and strength > 5 else 1.0)
     nt.links.new(at.outputs["Fac"], mul.inputs[0]); nt.links.new(mul.outputs[0], b.inputs["Emission Strength"])
     return m
 
@@ -462,9 +466,14 @@ def mat_wood(name, grain_axis):
     n2 = N.new("ShaderNodeTexNoise"); n2.inputs["Scale"].default_value = 6; n2.inputs["Detail"].default_value = 4
     L.new(mp2.outputs[0], n2.inputs["Vector"])
     r1 = N.new("ShaderNodeValToRGB"); e = r1.color_ramp.elements
-    e[0].position = 0.3; e[0].color = (0.035, 0.014, 0.007, 1)
-    e[1].position = 0.72; e[1].color = (0.15, 0.058, 0.024, 1)
-    r1.color_ramp.elements.new(0.52).color = (0.075, 0.03, 0.013, 1)
+    if UI_BUILD and name.startswith("Case_"):     # ebony, as in the reference
+        e[0].position = 0.3; e[0].color = (0.010, 0.0065, 0.0045, 1)
+        e[1].position = 0.72; e[1].color = (0.052, 0.030, 0.019, 1)
+        r1.color_ramp.elements.new(0.52).color = (0.022, 0.0135, 0.009, 1)
+    else:
+        e[0].position = 0.3; e[0].color = (0.035, 0.014, 0.007, 1)
+        e[1].position = 0.72; e[1].color = (0.15, 0.058, 0.024, 1)
+        r1.color_ramp.elements.new(0.52).color = (0.075, 0.03, 0.013, 1)
     L.new(n1.outputs[0], r1.inputs[0])
     r2 = N.new("ShaderNodeValToRGB")
     r2.color_ramp.elements[0].position = 0.35; r2.color_ramp.elements[0].color = (0.45, 0.45, 0.45, 1)
@@ -480,7 +489,7 @@ def mat_wood(name, grain_axis):
     bp = N.new("ShaderNodeBump"); bp.inputs["Strength"].default_value = 0.12
     bp.inputs["Distance"].default_value = 0.0005
     L.new(n2.outputs[0], bp.inputs["Height"]); L.new(bp.outputs[0], b.inputs["Normal"])
-    b.inputs["Coat Weight"].default_value = 0.08
+    b.inputs["Coat Weight"].default_value = 0.3 if UI_BUILD and name.startswith("Case_") else 0.08
     b.inputs["Coat Roughness"].default_value = 0.2
     return m
 
@@ -939,9 +948,9 @@ def build_master(c):
     so = obj("Silk_Master", silk.mesh("Silk_Master"), c)
     so.data.materials.append(MATS["silk"])
 
-    label("Lbl_IN", "IN", -JX - 2.2, ROW_IO + 8.5, 3.1, c)
-    label("Lbl_OUT", "OUT", JX - 2.6, ROW_IO + 8.5, 3.1, c)
-    label("Lbl_MOD", "MOD", -2.4, ROW_MOD + 8.0, 3.1, c)
+    label("Lbl_IN", "IN", -JX - 2.2, ROW_IO + 8.5, 3.1 * TXT, c)
+    label("Lbl_OUT", "OUT", JX - 2.6 - 0.9 * (TXT - 1) / 0.27, ROW_IO + 8.5, 3.1 * TXT, c)
+    label("Lbl_MOD", "MOD", -2.4 - 1.3 * (TXT - 1) / 0.27, ROW_MOD + 8.0, 3.1 * TXT, c)
     for k, (x, z) in JACKS.items():
         place("jack", f"Jack_{k}", c, x, z)
     place("led", "LED_IN", c, -JX + 3.8, ROW_IO + 8.5)
@@ -961,12 +970,12 @@ def build_strip(c):
     silk.line(x - 11.0, 12.0, x + 11.0, 12.0)
     so = obj("Silk_Strip", silk.mesh("Silk_Strip"), c)
     so.data.materials.append(MATS["silk"])
-    label("Strip_NORMALLED", "NORMALLED", x, 62.0, 2.7, c, key="narrow")
+    label("Strip_NORMALLED", "NORMALLED", x, 62.0, 2.7 * TXT, c, key="narrow")
     toggle("Strip_Toggle_Normalled", c, x, 51.0, 20)               # up = normalled
-    label("Strip_ON", "ON", x, 41.5, 2.7, c, key="narrow")
+    label("Strip_ON", "ON", x, 41.5, 2.7 * TXT, c, key="narrow")
     toggle("Strip_Toggle_Break", c, x, 32.0, -20)
-    label("Strip_BREAK", "BREAK", x, 21.5, 2.7, c, key="narrow")
-    label("Strip_CLIP", "CLIP", x, -41.0, 2.7, c, key="narrow")
+    label("Strip_BREAK", "BREAK", x, 21.5, 2.7 * TXT, c, key="narrow")
+    label("Strip_CLIP", "CLIP", x, -41.0, 2.7 * TXT, c, key="narrow")
     red = place("led", "Strip_LED_Clip", c, x, -49.0)
     red.material_slots[0].link = "OBJECT"; red.material_slots[0].material = MATS["led_red"]
     red["level"] = 0.55
@@ -999,18 +1008,18 @@ def build_master_section(c):
             o.material_slots[0].material = MATS["seg_" + col]
             o["level"] = lit[ch][k]
     for k, t in enumerate(scale_txt):
-        label(f"Meter_Scale_{k}", t, x, 71.6 - k * 4.9, 2.1, c, key="narrow", y=F - 0.62)
+        label(f"Meter_Scale_{k}", t, x, 71.6 - k * 4.9, 2.1 * TXT, c, key="narrow", y=F - 0.62)
 
-    label("Lbl_MasterGain", "MASTER GAIN", x, 19.0, 4.4, c, key="narrow", spacing=1.05)
+    label("Lbl_MasterGain", "MASTER GAIN", x, 19.0, 4.4 * min(TXT, 1.15), c, key="narrow", spacing=1.05)
     k = place("knob", "Knob_Master_Gain", c, x, -6.0, scale=1.3, rot_y=math.radians(-135 + 270 * 0.62))
     k["value"] = 0.62
     for p in ("pointer_cap", "pointer_skirt"):
         po = obj(f"{k.name}_{p}", PARTS[p], c, k.location)
         po.rotation_euler = k.rotation_euler; po.scale = k.scale
-    label("Lbl_Gain_Min", "-", x - 16.7, -23.0, 2.8, c)
+    label("Lbl_Gain_Min", "-", x - 16.7, -23.0, 2.8 * TXT, c)
     label("Lbl_Gain_Inf", "∞", x - 13.6, -23.2, 5.2, c)
-    label("Lbl_Gain_Max", "+12", x + 14.5, -23.0, 2.8, c)
-    label("Lbl_Bypass", "BYPASS", x, -40.0, 4.4, c, key="narrow", spacing=1.05)
+    label("Lbl_Gain_Max", "+12", x + 14.5, -23.0, 2.8 * TXT, c)
+    label("Lbl_Bypass", "BYPASS", x, -40.0, 4.4 * min(TXT, 1.15), c, key="narrow", spacing=1.05)
     red = place("led", "LED_Bypass", c, x, -48.5)
     red.material_slots[0].link = "OBJECT"; red.material_slots[0].material = MATS["led_red"]
     red["level"] = 0.9
@@ -1045,9 +1054,9 @@ def build_modules(master, c):
             mc.objects.link(o)
         label(f"Title_{nm.title()}", nm, x, TITLE_Z, 7.0, c, key="narrow", spacing=1.05)
         for side, (kx, txt) in enumerate(zip((-JX, JX), KNOB_LABELS[i])):
-            label(f"KnobLbl_{nm.title()}_{side+1}", txt, x + kx, KNOB_LBL_Z, 2.9, c, key="narrow")
+            label(f"KnobLbl_{nm.title()}_{side+1}", txt, x + kx, KNOB_LBL_Z - 0.4 * (TXT - 1) / 0.27, 2.9 * TXT, c, key="narrow")
         if UI_BUILD or (i, "MOD") in PLUGGED:   # beside the jack, where a patched cable can't hide it
-            label(f"ModTarget_{nm.title()}", MOD_TARGETS[i], x - 8.0, ROW_MOD, 2.9, c,
+            label(f"ModTarget_{nm.title()}", MOD_TARGETS[i], x - 8.0, ROW_MOD, 2.9 * min(TXT, 1.07), c,
                   key="narrow", align="RIGHT")
         else:                       # free jack: the usual place, centred underneath
             label(f"ModTarget_{nm.title()}", MOD_TARGETS[i], x, ROW_MOD - 8.2, 2.9, c, key="narrow")
@@ -1459,7 +1468,7 @@ def build_studio(c):
     for o in bpy.context.scene.objects:
         if o.type == "MESH" and any(sl.material and sl.material.name in shiny for sl in o.material_slots):
             recv.objects.link(o)
-    refl = area("Metal_Reflector", (0.0, -1.7, 0.75), 30, 1.4, NEUTRAL, size_y=0.6)
+    refl = area("Metal_Reflector", (0.0, -1.7, 0.75), 3 if UI_BUILD else 30, 1.4, NEUTRAL, size_y=0.6)
     refl.light_linking.receiver_collection = recv
     sp = bpy.data.lights.new("Backdrop_Glow", "SPOT")
     sp.energy = 60; sp.color = AMBER; sp.spot_size = math.radians(110); sp.spot_blend = 1.0

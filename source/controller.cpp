@@ -1,3 +1,6 @@
+#if defined(__APPLE__)
+#include <CoreGraphics/CoreGraphics.h>
+#endif
 #include "controller.h"
 #include "editor.h"
 
@@ -170,12 +173,27 @@ void Controller::editorClosed(Editor* e)
     editors.erase(std::remove(editors.begin(), editors.end(), e), editors.end());
 }
 
-// Controller state: version, preset name, modified flag, window scale.
+double Controller::autoScale()
+{
+#if defined(__APPLE__)
+    const double screenW = CGDisplayBounds(CGMainDisplayID()).size.width;   // points
+#else
+    const double screenW = 1920;
+#endif
+    const double want = 0.7 * screenW / 1120.0;
+    double best = 1.0;
+    for (double s : {1.0, 1.25, 1.5, 1.75, 2.0})
+        if (std::abs(s - want) < std::abs(best - want))
+            best = s;
+    return best;
+}
+
+// Controller state: version (2), preset name, modified flag, window scale (0 = automatic).
 tresult PLUGIN_API Controller::setState(IBStream* state)
 {
     IBStreamer s(state, kLittleEndian);
     int32 version = 0;
-    if (!s.readInt32(version) || version != 1)
+    if (!s.readInt32(version) || version < 1 || version > 2)
         return kResultFalse;
     char name[256] = {};
     int8 mod = 0;
@@ -186,8 +204,9 @@ tresult PLUGIN_API Controller::setState(IBStream* state)
     presetName = std::string(name, size_t(len));
     if (s.readInt8(mod))
         modified = mod != 0;
-    if (s.readDouble(scale))
-        uiScale = std::clamp(scale, 0.6, 2.0);
+    // version 1 saved 1.0 when nobody had chosen a size: such projects open at the automatic size
+    if (s.readDouble(scale) && version >= 2)
+        uiScale = scale > 0 ? std::clamp(scale, 0.75, 2.0) : 0.0;
     notifyEditors();
     return kResultOk;
 }
@@ -195,7 +214,7 @@ tresult PLUGIN_API Controller::setState(IBStream* state)
 tresult PLUGIN_API Controller::getState(IBStream* state)
 {
     IBStreamer s(state, kLittleEndian);
-    s.writeInt32(1);
+    s.writeInt32(2);
     const auto n = std::min<size_t>(presetName.size(), 255);
     s.writeInt32(int32(n));
     s.writeRaw(presetName.data(), int32(n));

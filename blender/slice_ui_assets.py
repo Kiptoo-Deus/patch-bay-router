@@ -2,8 +2,8 @@
 
     python3 ui/slice_ui_assets.py [path to the plug-in repo]
 
-Writes <repo>/resource/pbr_*.png and <repo>/source/layout.h. All images are 2x: the window is half the render's
-size in points.
+Writes <repo>/resource/pbr_*.png and <repo>/source/layout.h. The images are larger than the window in points by
+meta["scale"] (2.5: a 2800-pixel render for the 1120-point window), so they stay sharp when the window is enlarged.
 """
 import json
 import os
@@ -15,7 +15,6 @@ SRC = os.environ.get("PBR_SRC") or os.path.join(HERE, "_src")
 REPO = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/Documents/GitHub/patch-bay-router")
 RES = os.path.join(REPO, "resource")
 os.makedirs(RES, exist_ok=True)
-S = 2.0                                   # pixels per point
 MODULES = ["Filter", "Saturator", "Delay", "Pitch", "Gate", "Reverb"]
 JACKS = ["IN", "OUT", "MOD"] + [f"M{r}{c}" for r in range(3) for c in range(3)]
 COLOURS = ["red", "yellow", "white", "orange", "blue", "green"]
@@ -24,13 +23,15 @@ METER_DB = [3, 0, -3, -6, -9, -12, -20, -30, -40]
 
 meta = json.load(open(os.path.join(SRC, "meta.json")))
 W, H = meta["width"], meta["height"]
+S = meta.get("scale", 2.0)               # pixels per point
+Q = int(round(2 * S))                    # boxes snap to Q pixels = 2 points, so every image lands on whole points
 
 
 def even_box(b):
-    """pixel box rounded out to even numbers, so it lands on whole points"""
+    """pixel box rounded out to multiples of Q, so it lands on whole points"""
     x0, y0, x1, y1 = b
-    x0, y0 = int(x0) // 2 * 2, int(y0) // 2 * 2
-    x1, y1 = (int(x1) + 2) // 2 * 2, (int(y1) + 2) // 2 * 2
+    x0, y0 = int(x0) // Q * Q, int(y0) // Q * Q
+    x1, y1 = (int(x1) + Q) // Q * Q, (int(y1) + Q) // Q * Q
     return max(0, x0), max(0, y0), min(W, x1), min(H, y1)
 
 
@@ -119,6 +120,7 @@ L.append("struct Box { double left, top, right, bottom; };")
 L.append("struct Pt { double x, y; };")
 L.append("struct Jack { Pt centre, tail; double scale; };\n")
 L.append(f"constexpr double kWidth = {pt(W):.1f}, kHeight = {pt(H):.1f};")
+L.append(f"constexpr double kImageScale = {S:.4f};   // image pixels per point")
 L.append(f"constexpr double kPtPerMm = {meta['px_per_mm'] / S:.4f};")
 L.append(f"constexpr double kRestY = {pt(meta['rest_y']):.2f};   // cables lie on the case's bottom board here\n")
 

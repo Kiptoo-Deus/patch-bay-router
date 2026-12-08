@@ -123,7 +123,7 @@ int main(int argc, char** argv)
             MemoryStream ms;
             IBStreamer w(&ms, kLittleEndian);
             const std::string name = "Studio Patch";
-            w.writeInt32(1);
+            w.writeInt32(2);
             w.writeInt32(int32(name.size()));
             w.writeRaw(name.data(), int32(name.size()));
             w.writeInt8(0);

@@ -162,8 +162,9 @@ int main(int argc, char** argv)
         bool ok = capture(window.contentView, out + "/plugin_default.png");
 
         const double h = size.getHeight(), top = 40;
+        const double z = size.getWidth() / pbr::layout::kWidth;     // the window opens at the automatic size: points -> pixels
         auto mouse = [&](NSEventType type, double x, double yTop, NSEventModifierFlags mods = 0) {
-            NSEvent* e = [NSEvent mouseEventWithType:type location:NSMakePoint(x, h - yTop) modifierFlags:mods
+            NSEvent* e = [NSEvent mouseEventWithType:type location:NSMakePoint(x * z, h - yTop * z) modifierFlags:mods
                                            timestamp:[NSProcessInfo processInfo].systemUptime
                                         windowNumber:window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1.0];
             [window sendEvent:e];

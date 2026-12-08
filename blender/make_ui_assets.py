@@ -28,7 +28,7 @@ MM = 0.001
 PLUG_TAIL = 31.0          # mm in front of the panel where the cable leaves the plug (build_patch_rack.py)
 CASE_T = 18.0
 KNOB_FRAMES = 64
-W_PX = 2240               # images are 2x the window size in points
+W_PX = 2800               # images are 2.5x the window size in points (1120 wide)
 FRAME_W = 0.56            # metres across the image at the panel
 LENS = 200.0
 MODULES = ["Filter", "Saturator", "Delay", "Pitch", "Gate", "Reverb"]
@@ -140,6 +140,7 @@ def render(name, samples):
 # ---------------------------------------------------------------- layout
 meta = {"width": W_PX, "height": H_PX, "knob_frames": KNOB_FRAMES, "jacks": {}, "leds": {}, "knobs": {}, "toggles": {}}
 meta["px_per_mm"] = W_PX / (FRAME_W * 1000)
+meta["scale"] = W_PX / 1120.0
 for m in MODULES:
     for j in JACKS:
         o = D.objects[f"{m}_Jack_{j}"]
@@ -171,7 +172,7 @@ if "bg" in ONLY:
     set_leds(0.0)
     border()
     render("background.png", 320)
-LIT_LEVEL = float(ARGS[ARGS.index("--lit-level") + 1]) if "--lit-level" in ARGS else 0.6   # 1.0 burns out to white
+LIT_LEVEL = float(ARGS[ARGS.index("--lit-level") + 1]) if "--lit-level" in ARGS else 1.0
 if "lit" in ONLY:
     set_leds(LIT_LEVEL)
     border()
@@ -194,7 +195,7 @@ if "knobs" in ONLY:
             if os.path.exists(os.path.join(SRC, f"knobs_{band}_{k:02d}.png")) and "--redo" not in ARGS:
                 continue
             border(b)
-            render(f"knobs_{band}_{k:02d}.png", 128)
+            render(f"knobs_{band}_{k:02d}.png", 96)
     set_knobs(0.0)
 if "plugs" in ONLY:
     # one plug of each colour, alone on the panel (shadow catcher) at the Pitch MOD jack, transparent elsewhere

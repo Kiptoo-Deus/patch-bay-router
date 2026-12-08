@@ -41,7 +41,9 @@ public:
     std::string presetLabel() const { return presetName + (modified ? " *" : ""); }
     void markModified();
 
-    double uiScale = 1.0;    // 0.6 .. 2.0 of 1120 x 548 points
+    double uiScale = 0.0;    // 0.75 .. 2.0 of 1120 x 548 points; 0 = not chosen yet (autoScale)
+    double windowScale() const { return uiScale > 0 ? uiScale : autoScale(); }
+    static double autoScale();   // about 70% of the main screen's width, in the Size menu's steps
 
 private:
     void sendCables();
