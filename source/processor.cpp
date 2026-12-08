@@ -66,7 +66,9 @@ tresult PLUGIN_API Processor::notify(IMessage* message)
 
 tresult PLUGIN_API Processor::setBusArrangements(SpeakerArrangement* inputs, int32 numIns, SpeakerArrangement* outputs, int32 numOuts)
 {
-    if (numIns == 1 && numOuts == 1 && inputs[0] == outputs[0] && (inputs[0] == SpeakerArr::kMono || inputs[0] == SpeakerArr::kStereo))
+    // stereo -> stereo, mono -> mono, and mono -> stereo (Logic offers that on mono tracks)
+    if (numIns == 1 && numOuts == 1 && (outputs[0] == SpeakerArr::kMono || outputs[0] == SpeakerArr::kStereo)
+        && (inputs[0] == outputs[0] || (inputs[0] == SpeakerArr::kMono && outputs[0] == SpeakerArr::kStereo)))
         return AudioEffect::setBusArrangements(inputs, numIns, outputs, numOuts);
     return kResultFalse;
 }
@@ -147,11 +149,14 @@ tresult PLUGIN_API Processor::process(ProcessData& data)
     }
     if (data.numSamples <= 0 || data.numInputs == 0 || data.numOutputs == 0)
         return kResultOk;
-    const int32 channels = std::min(data.inputs[0].numChannels, data.outputs[0].numChannels);
-    if (channels <= 0)
+    const int32 ins = data.inputs[0].numChannels, outs = data.outputs[0].numChannels;
+    if (ins <= 0 || outs <= 0)
         return kResultOk;
+    // a mono input feeding a stereo output is read as the same signal on both sides
+    float* inPtrs[2] = {data.inputs[0].channelBuffers32[0], data.inputs[0].channelBuffers32[ins > 1 ? 1 : 0]};
+    const int32 channels = std::min<int32>(outs, 2);
 
-    engine.process(patch.acquire(), data.inputs[0].channelBuffers32, data.outputs[0].channelBuffers32, channels,
+    engine.process(patch.acquire(), inPtrs, data.outputs[0].channelBuffers32, channels,
                    data.numSamples, settings(), levels);
     for (int32 c = channels; c < data.outputs[0].numChannels; ++c)
         std::fill_n(data.outputs[0].channelBuffers32[c], data.numSamples, 0.f);

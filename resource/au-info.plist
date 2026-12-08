@@ -50,6 +50,18 @@
 			<key>Outputs</key>
 			<string>2</string>
 		</dict>
+		<dict>
+			<key>Inputs</key>
+			<string>1</string>
+			<key>Outputs</key>
+			<string>1</string>
+		</dict>
+		<dict>
+			<key>Inputs</key>
+			<string>1</string>
+			<key>Outputs</key>
+			<string>2</string>
+		</dict>
 	</array>
 </dict>
 </plist>
