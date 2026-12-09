@@ -1,0 +1,74 @@
+# Windows VST3: builds on every push and pull request, runs Steinberg's validator (a post-build step of the SDK) and
+# the offline audio test, and uploads PatchBayRouter-<version>-Windows-x64.zip as a build artifact. Pushing a tag
+# v* also attaches the zip to a GitHub release.
+#
+# The build is not code-signed yet: the Plugin Jam needs signed plug-ins, which takes a Windows signing certificate
+# (for example Azure Trusted Signing) added to this workflow as secrets.
+name: Windows VST3
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write    # to attach the zip to a release on a tag
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache the VST3 SDK download
+        uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: vst3sdk-3.8.1-${{ runner.os }}-${{ hashFiles('CMakeLists.txt') }}
+
+      - name: Configure
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build the plug-in and the audio test
+        run: cmake --build build --config Release --target PatchBayRouter dsp_check --parallel
+
+      - name: Offline audio test (every preset, random patches)
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Recurse build/bin -Filter dsp_check.exe | Select-Object -First 1
+          & $exe.FullName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package
+        id: package
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path CMakeLists.txt -Pattern 'project\(PatchBayRouter VERSION ([0-9]+\.[0-9]+\.[0-9]+)').Matches[0].Groups[1].Value
+          $bundle = "build/VST3/Release/PatchBayRouter.vst3"
+          if (-not (Test-Path $bundle)) { throw "no plug-in at $bundle" }
+          New-Item -ItemType Directory -Force release | Out-Null
+          Copy-Item README.md, LICENSE release/
+          Copy-Item -Recurse $bundle release/
+          @"
+          Patch Bay Router $version for Windows (64-bit VST3)
+
+          Copy PatchBayRouter.vst3 (the whole folder) to:
+              C:\Program Files\Common Files\VST3
+          then rescan plug-ins in your DAW. It is listed under Savannah DSP.
+          "@ | Set-Content release/INSTALL.txt
+          $zip = "PatchBayRouter-$version-Windows-x64.zip"
+          Compress-Archive -Path release/* -DestinationPath $zip
+          "zip=$zip" >> $env:GITHUB_OUTPUT
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.package.outputs.zip }}
+          path: ${{ steps.package.outputs.zip }}
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.package.outputs.zip }}

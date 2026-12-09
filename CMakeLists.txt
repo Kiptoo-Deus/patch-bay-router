@@ -1,4 +1,4 @@
-# Patch Bay Router: VST3 and AU (macOS).
+# Patch Bay Router: VST3 and AU (macOS), VST3 (Windows).
 #
 #   cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 #   cmake --build build
@@ -95,6 +95,7 @@ endif()
 add_executable(dsp_check tools/dsp_check.cpp)
 target_include_directories(dsp_check PRIVATE source)
 target_link_libraries(dsp_check PRIVATE pluginterfaces)
+target_compile_definitions(dsp_check PRIVATE _USE_MATH_DEFINES)
 if(APPLE)
     target_link_libraries(dsp_check PRIVATE "-framework CoreFoundation")
 endif()

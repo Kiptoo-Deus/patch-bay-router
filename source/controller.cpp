@@ -1,5 +1,10 @@
 #if defined(__APPLE__)
 #include <CoreGraphics/CoreGraphics.h>
+#elif defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
 #endif
 #include "controller.h"
 #include "editor.h"
@@ -177,6 +182,9 @@ double Controller::autoScale()
 {
 #if defined(__APPLE__)
     const double screenW = CGDisplayBounds(CGMainDisplayID()).size.width;   // points
+#elif defined(_WIN32)
+    // pixels, divided by the system DPI scale: Windows sizes plug-in windows in scaled units too
+    const double screenW = GetSystemMetrics(SM_CXSCREEN) / std::max(1.0, GetDpiForSystem() / 96.0);
 #else
     const double screenW = 1920;
 #endif
@@ -284,8 +292,13 @@ void Controller::disconnect(int jack)
 // ------------------------------------------------------------------ presets
 std::string Controller::presetFolder()
 {
+#if defined(_WIN32)
+    const char* appData = std::getenv("APPDATA");          // C:\\Users\\<name>\\AppData\\Roaming
+    return std::string(appData ? appData : ".") + "\\Savannah DSP\\Patch Bay Router\\Presets";
+#else
     const char* home = std::getenv("HOME");
     return std::string(home ? home : ".") + "/Library/Application Support/Savannah DSP/Patch Bay Router/Presets";
+#endif
 }
 
 // Preset file: "Patch Bay Router preset 1", then key=value lines; cables as "cable=<jack a> <jack b> <colour>".
