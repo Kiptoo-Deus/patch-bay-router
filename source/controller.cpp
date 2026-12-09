@@ -121,8 +121,9 @@ tresult PLUGIN_API Controller::initialize(FUnknown* context)
     parameters.addParameter(STR16("Signal"), nullptr, 0, 0., ro, kSignalLed);
     for (int i = kJackLed0; i < kNumParams; ++i)
     {
+        static const char* const kJackNames[3] = {"In", "Out", "Mod"};
         char name[32];
-        if (i < kRowLed0) std::snprintf(name, sizeof(name), "LED %s %s", kModuleNames[(i - kJackLed0) / 3], (const char*[]){"In", "Out", "Mod"}[(i - kJackLed0) % 3]);
+        if (i < kRowLed0) std::snprintf(name, sizeof(name), "LED %s %s", kModuleNames[(i - kJackLed0) / 3], kJackNames[(i - kJackLed0) % 3]);
         else std::snprintf(name, sizeof(name), "LED Mult %d", i - kRowLed0 + 1);
         String128 title;
         UString(title, 128).fromAscii(name);
